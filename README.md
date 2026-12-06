@@ -254,7 +254,9 @@ sign-in stays on, so `root` remains the break-glass account.
    `GITLAB_OIDC_HOST` (the provider's host name, mapped to this machine for
    the container). `docker compose up -d` recreates GitLab (a few minutes).
    The OIDC block in `docker-compose.yml` runs only when the secret is
-   mounted, so without the overlay nothing changes.
+   mounted, so without the overlay nothing changes. With it, the sign-in page
+   goes straight to the provider; password sign-in (root) is at
+   `/users/sign_in?auto_sign_in=false`.
 3. New people get an account at their first sign-in. GitLab CE cannot make
    administrators from provider groups: make one by hand after that sign-in
    (Admin area, Users, Edit, Access level).
