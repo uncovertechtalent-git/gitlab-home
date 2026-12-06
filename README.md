@@ -240,6 +240,32 @@ Two apps, so that the write permission is installed on one repository only while
 
 `.github/rulesets/main.json` is the ruleset of the `main` branch, the same shape as in `site-infra`: no deletion, no force push, one approving review from the code owner, a fresh approval after the last push, resolved review threads, and the two checks of `.github/workflows/check.yml` must pass. Apply it once with `gh api -X POST repos/<owner>/gitlab-home/rulesets --input .github/rulesets/main.json`.
 
+## Single sign-on
+
+Optional: sign in through an OIDC provider (written for Authentik). Password
+sign-in stays on, so `root` remains the break-glass account.
+
+1. Provider: a confidential client with the redirect URI
+   `https://<GITLAB_HOSTNAME>/users/auth/openid_connect/callback` and the scopes
+   `openid`, `profile`, `email`. Put its secret in `secrets/oidc_client_secret`
+   (mode 600).
+2. In `.env`: `COMPOSE_FILE=docker-compose.yml:oidc.compose.yml`,
+   `GITLAB_OIDC_ISSUER` (the issuer URL, with its trailing slash) and
+   `GITLAB_OIDC_HOST` (the provider's host name, mapped to this machine for
+   the container). `docker compose up -d` recreates GitLab (a few minutes).
+   The OIDC block in `docker-compose.yml` runs only when the secret is
+   mounted, so without the overlay nothing changes.
+3. New people get an account at their first sign-in. GitLab CE cannot make
+   administrators from provider groups: make one by hand after that sign-in
+   (Admin area, Users, Edit, Access level).
+4. GitLab does not link by email here. To have an existing account used at
+   someone's first sign-in, link it first: `scripts/oidc-link-user.sh <username> <subject>`,
+   where the subject is the `sub` the provider sends for that person.
+
+Creating users from `gitlab-rails runner` on GitLab 19 needs an
+`organization_id` (`Organizations::Organization.first`), or the user silently
+fails to save.
+
 ## Not done
 
 - **Single sign-on.** Accounts are local. GitLab can use an OIDC provider; not set up.

@@ -1,0 +1,20 @@
+# Optional: single sign-on through an OIDC provider (README.md, "Single sign-on").
+# Opt in from .env:
+#   COMPOSE_FILE=docker-compose.yml:oidc.compose.yml
+#   GITLAB_OIDC_ISSUER=https://idp.example.org/application/o/gitlab/
+#   GITLAB_OIDC_HOST=idp.example.org
+# and put the client secret in ./secrets/oidc_client_secret (mode 600).
+services:
+  gitlab:
+    secrets:
+      - root_password
+      - oidc_client_secret
+    # GitLab calls the provider's discovery, token and userinfo endpoints
+    # itself; when the provider sits behind a reverse proxy on this machine and
+    # its name does not resolve inside the container, map the name to the host.
+    extra_hosts:
+      - "${GITLAB_OIDC_HOST:?set GITLAB_OIDC_HOST in .env}:host-gateway"
+
+secrets:
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret
