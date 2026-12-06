@@ -62,6 +62,41 @@ services:
         # Prometheus scrapes /-/metrics later); the Kubernetes agent server is off.
         prometheus_monitoring['enable'] = false
         gitlab_kas['enable'] = false
+
+        # Single sign-on through an OIDC provider (README.md, "Single sign-on").
+        # Off unless oidc.compose.yml is in COMPOSE_FILE: it mounts the client
+        # secret and sets GITLAB_OIDC_ISSUER. Password sign-in stays on (root is
+        # the break-glass account). No linking by email: an existing account is
+        # linked to its provider identity by hand (scripts/oidc-link-user.sh).
+        if File.exist?('/run/secrets/oidc_client_secret')
+          gitlab_rails['omniauth_enabled'] = true
+          gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
+          # The sign-in page goes straight to the provider. Password sign-in
+          # (root, break-glass): /users/sign_in?auto_sign_in=false
+          gitlab_rails['omniauth_auto_sign_in_with_provider'] = 'openid_connect'
+          gitlab_rails['omniauth_block_auto_created_users'] = false
+          gitlab_rails['omniauth_auto_link_user'] = []
+          gitlab_rails['omniauth_sync_profile_from_provider'] = ['openid_connect']
+          gitlab_rails['omniauth_sync_profile_attributes'] = ['name', 'email']
+          gitlab_rails['omniauth_providers'] = [{
+            'name' => 'openid_connect',
+            'label' => '${GITLAB_OIDC_LABEL:-Authentik}',
+            'args' => {
+              'name' => 'openid_connect',
+              'scope' => ['openid', 'profile', 'email'],
+              'response_type' => 'code',
+              'issuer' => '${GITLAB_OIDC_ISSUER:-}',
+              'discovery' => true,
+              'uid_field' => 'sub',
+              'pkce' => true,
+              'client_options' => {
+                'identifier' => '${GITLAB_OIDC_CLIENT_ID:-gitlab}',
+                'secret' => File.read('/run/secrets/oidc_client_secret').strip,
+                'redirect_uri' => 'https://${GITLAB_HOSTNAME}/users/auth/openid_connect/callback'
+              }
+            }
+          }]
+        end
     secrets:
       - root_password
     volumes:
