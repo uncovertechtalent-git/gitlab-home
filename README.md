@@ -160,7 +160,7 @@ STACK=/path/to/services/gitlab ; mkdir -p "$STACK" && cd "$STACK"
 stamp=$(nas "$SUDO cat $NAS_DIR/LAST_OK")       # or any stamp from backups/
 ```
 
-1. **Compose files and configuration.** The config archive restores `config/`, `.env`, `docker-compose.yml` and, with single sign-on, `oidc.compose.yml` and `secrets/oidc_client_secret`. Set `GITLAB_VERSION` in `.env` to the version of the backup (it is in the tar's `backup_information.yml`). `scripts/init-secrets.sh` recreates the root password file, which only seeds an empty database.
+1. **Compose files and configuration.** The config archive restores `config/`, `.env`, `docker-compose.yml` and, with single sign-on, `oidc.compose.yml` and `secrets/oidc_client_secret`. Config archives made before 2026-12-08 hold neither of the last two: for those, copy `oidc.compose.yml` from this repository and put the client secret from the identity provider in `secrets/oidc_client_secret` (mode 600). Set `GITLAB_VERSION` in `.env` to the version of the backup (it is in the tar's `backup_information.yml`). `scripts/init-secrets.sh` recreates the root password file, which only seeds an empty database.
 
    ```sh
    nas "$SUDO cat $NAS_DIR/config/config-$stamp.tar" | tar -x --numeric-owner -C "$STACK"
