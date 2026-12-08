@@ -108,14 +108,14 @@ To roll back, restore the backup of step 1 into the older image (see Restore). A
 
 ```
 backups/<stamp>_gitlab_backup.tar    GitLab's own backup: database, repositories, uploads, ...
-config/config-<stamp>.tar            config/ (gitlab.rb, gitlab-secrets.json, ssh host keys), .env, docker-compose.yml
+config/config-<stamp>.tar            config/ (gitlab.rb, gitlab-secrets.json, ssh host keys), .env, compose files, SSO client secret
 LAST_OK                              stamp of the last run that finished
 ```
 
 A run takes these steps:
 
 1. `gitlab-backup create STRATEGY=copy` inside the container. GitLab copies each repository before it archives it, so a push during the run cannot tear the archive. The script lists the finished tar and refuses one without a database dump.
-2. A config archive. `gitlab-secrets.json` holds the keys that encrypt two-factor secrets and CI variables in the database; it is not part of the backup tar, and a restore without it loses them. The ssh host keys sit in `config/` too, so a restored machine keeps its identity and clients' `known_hosts` stay valid. The initial root password file is left out.
+2. A config archive. `gitlab-secrets.json` holds the keys that encrypt two-factor secrets and CI variables in the database; it is not part of the backup tar, and a restore without it loses them. The ssh host keys sit in `config/` too, so a restored machine keeps its identity and clients' `known_hosts` stay valid. With single sign-on, `oidc.compose.yml` and `secrets/oidc_client_secret` go in as well, because `.env` then names the override and compose needs the secret. The initial root password file is left out.
 3. Both files are streamed to the NAS as `.partial` files, compared by size with the local file, then renamed into place.
 4. `LAST_OK` is written, old files on the NAS are removed (newest 28 kept, `KEEP`), and local backup tars beyond the newest two are removed (`KEEP_LOCAL`).
 
@@ -160,7 +160,7 @@ STACK=/path/to/services/gitlab ; mkdir -p "$STACK" && cd "$STACK"
 stamp=$(nas "$SUDO cat $NAS_DIR/LAST_OK")       # or any stamp from backups/
 ```
 
-1. **Compose files and configuration.** The config archive restores `config/`, `.env` and `docker-compose.yml`. Set `GITLAB_VERSION` in `.env` to the version of the backup (it is in the tar's `backup_information.yml`). `scripts/init-secrets.sh` recreates the root password file, which only seeds an empty database.
+1. **Compose files and configuration.** The config archive restores `config/`, `.env`, `docker-compose.yml` and, with single sign-on, `oidc.compose.yml` and `secrets/oidc_client_secret`. Set `GITLAB_VERSION` in `.env` to the version of the backup (it is in the tar's `backup_information.yml`). `scripts/init-secrets.sh` recreates the root password file, which only seeds an empty database.
 
    ```sh
    nas "$SUDO cat $NAS_DIR/config/config-$stamp.tar" | tar -x --numeric-owner -C "$STACK"

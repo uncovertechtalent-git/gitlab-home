@@ -10,8 +10,9 @@
 #      repositories are copied before they are archived and a push during the
 #      run cannot tear the archive)
 #   2. a config archive: gitlab.rb, gitlab-secrets.json, the ssh host keys,
-#      the compose file and .env. gitlab-secrets.json is not in the backup
-#      tar and a restore does not work without it.
+#      the compose files, .env and the single sign-on client secret if there
+#      is one. gitlab-secrets.json is not in the backup tar and a restore does
+#      not work without it.
 #   3. both go to the NAS over ssh, each checked by size
 #   4. publish: write LAST_OK, drop old backups on the NAS and on this machine
 #
@@ -46,7 +47,9 @@ SSH=(ssh -i "$SSH_KEY" -o BatchMode=yes -o UserKnownHostsFile="$KNOWN_HOSTS" -o 
 log() { echo "$(date '+%F %T') $*"; }
 nas() { "${SSH[@]}" -n "$NAS_TARGET" "$@"; }            # no stdin: safe inside loops
 nas_in() { "${SSH[@]}" "$NAS_TARGET" "$@"; }             # passes stdin through
-compose() { docker compose --project-directory "$STACK_DIR" "$@"; }
+# Run from the stack folder: a relative COMPOSE_FILE in .env is resolved against
+# the working directory, which --project-directory does not change.
+compose() { (cd "$STACK_DIR" && docker compose "$@"); }
 
 # One run at a time.
 exec 9>/run/lock/gitlab-backup.lock
@@ -90,9 +93,14 @@ grep -q '^db/database.sql.gz$' "$WORK/listing" || { log "the backup tar holds no
 
 log "config archive"
 # The ssh host keys sit in config/: a restored server keeps its identity, so
-# clients' known_hosts entries stay valid. secrets/ is left out on purpose: the
-# root password file only seeds an empty database.
-tar --numeric-owner -C "$STACK_DIR" -cf "$WORK/config.tar" config .env docker-compose.yml
+# clients' known_hosts entries stay valid. The root password file is left out on
+# purpose: it only seeds an empty database. With single sign-on, .env names
+# oidc.compose.yml and compose needs the client secret, so both go in.
+extra=()
+for f in oidc.compose.yml secrets/oidc_client_secret; do
+  if [ -e "$STACK_DIR/$f" ]; then extra+=("$f"); fi
+done
+tar --numeric-owner -C "$STACK_DIR" -cf "$WORK/config.tar" config .env docker-compose.yml "${extra[@]}"
 
 log "upload"
 upload "$WORK/config.tar" "$NAS_DIR/config/config-$STAMP.tar"
