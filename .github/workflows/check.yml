@@ -43,6 +43,15 @@ jobs:
           sh scripts/init-secrets.sh
           docker compose config -q
 
+      - name: backup script's compose call works from another folder with the SSO override on
+        run: |
+          printf 'COMPOSE_FILE=docker-compose.yml:oidc.compose.yml\nGITLAB_OIDC_ISSUER=https://idp.example.org/application/o/gitlab/\nGITLAB_OIDC_HOST=idp.example.org\n' >> .env
+          printf 'ci-placeholder\n' > secrets/oidc_client_secret
+          eval "$(grep '^compose()' backup/gitlab-backup.sh)"
+          STACK_DIR="$PWD"
+          cd /
+          compose config -q
+
       - name: no secret and no local address in tracked files
         run: |
           if git ls-files | grep -E '(^|/)(\.env|secrets/|api_token|root_password|gitlab-secrets\.json)$'; then
