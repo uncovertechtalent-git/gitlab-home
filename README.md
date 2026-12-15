@@ -96,7 +96,7 @@ Once a month, after a backup:
 3. Change `GITLAB_VERSION` in `.env` to the next stop (or the target), `docker compose pull && docker compose up -d`. The container migrates the database on start; the first start after an upgrade takes several minutes. Background migrations keep running after the web interface is up: Admin area, Monitoring, Background migrations, must show them finished before the next upgrade.
 4. `docker compose ps` shows `healthy`; sign in; open a project; clone one.
 
-Patch releases inside one minor version (19.5.8 to 19.5.9) can be taken at any time and carry security fixes: subscribe to the GitLab security release notices.
+Patch releases inside one minor version (19.5.8 to 19.5.11) can be taken at any time and carry security fixes: subscribe to the GitLab security release notices.
 
 To roll back, restore the backup of step 1 into the older image (see Restore). A database migration cannot be undone by starting the old image.
 
